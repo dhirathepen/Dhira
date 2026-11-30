@@ -164,7 +164,7 @@ The inspected local snapshot has the expected two migrations applied; it contain
 
 ## Feature parity checklist
 
-Items remain unchecked until the Flask/Supabase implementation exists and has passed a corresponding verification. The existing project is the baseline, not evidence that the new stack is complete.
+Items are checked only after the Flask/Supabase implementation and corresponding verification are complete. Local mocked tests and configuration checks do not substitute for database or deployment evidence.
 
 - [ ] Preserve every route, method, path, request shape, response shape, and status in the route tables above, including the one-shot migration control or an explicitly behavior-preserving replacement.
 - [ ] Preserve field validation/normalization, search, pagination, sorting, slug collision handling, excerpt/reading-time calculation, date behavior, tags, draft visibility, and neighboring-post navigation.
@@ -179,3 +179,12 @@ Items remain unchecked until the Flask/Supabase implementation exists and has pa
 - [ ] Replace the in-process hourly session cleanup with an appropriate serverless-compatible scheduled cleanup, without losing expiry enforcement.
 - [ ] Run the old API integration expectations against the new backend and add focused route/validation/auth tests; verify uploads, database behavior, and deployment integration without weakening existing checks.
 - [ ] Verify Flask health/API locally and on the Vercel-compatible route path; verify service-role credentials never enter frontend output.
+
+## Migration verification progress
+
+- The Flask app imports successfully and registers 44 `/api/*` route rules. The local pytest suite has 16 passing mocked-Supabase tests and one opt-in local-Supabase integration test that is skipped unless explicitly enabled. Tests cover Node-compatible scrypt hashes, auth lockout, CSRF/origin enforcement, CRUD flows, upload validation/ETag behavior, content reset preservation, numeric IDs, invalid enum types, and the cleanup endpoint.
+- `scripts/migrate_data.py --dry-run` reads the checked-in SQLite source read-only and reports row counts; no data was written to Supabase.
+- `scripts/prepare_vercel.py` generated 20 static files totaling 402,298 bytes. Every generated file matched `frontend/` by SHA-256; no frontend source file was modified.
+- `vercel.json` parses as JSON, and `api/index.py` imports the Flask application. Vercel CLI local startup was attempted but could not complete on this Windows environment because its package cache requires symlinks and returned `EPERM`.
+- The prior Node Vercel handler was moved from `api/index.js` to `backend/vercel-entry.js` so the Python function can use `api/index.py`; the Express backend and local Node server remain present.
+- No Supabase project credentials or linked Vercel deployment were available. SQL migrations, real Storage/database import, Vercel route execution, end-to-end testing, and comparable API response-time measurements remain unverified. Checklist items remain unchecked until those end-to-end requirements are met.

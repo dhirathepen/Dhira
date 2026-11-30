@@ -197,6 +197,56 @@ $$;
 revoke all on function public.sync_identity_sequences() from public, anon, authenticated;
 grant execute on function public.sync_identity_sequences() to service_role;
 
+create or replace function public.sync_post_tags(p_post_id integer, p_names jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_item jsonb;
+  v_name text;
+  v_slug text;
+  v_tag_id integer;
+begin
+  delete from public.post_tags where post_id = p_post_id;
+  for v_item in select value from jsonb_array_elements(coalesce(p_names, '[]'::jsonb))
+  loop
+    v_name := v_item->>'name';
+    v_slug := v_item->>'slug';
+    insert into public.tags(slug, name)
+    values (v_slug, left(v_name, 80))
+    on conflict (slug) do update set slug = excluded.slug
+    returning id into v_tag_id;
+    insert into public.post_tags(post_id, tag_id)
+    values (p_post_id, v_tag_id)
+    on conflict (post_id, tag_id) do nothing;
+  end loop;
+end;
+$$;
+revoke all on function public.sync_post_tags(integer, jsonb) from public, anon, authenticated;
+grant execute on function public.sync_post_tags(integer, jsonb) to service_role;
+
+create or replace function public.admin_dashboard_counts()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select jsonb_build_object(
+    'published_posts', (select count(*) from public.posts where status = 'published'),
+    'draft_posts', (select count(*) from public.posts where status = 'draft'),
+    'published_poems', (select count(*) from public.posts where type = 'poem' and status = 'published'),
+    'published_articles', (select count(*) from public.posts where type = 'article' and status = 'published'),
+    'books_total', (select count(*) from public.books),
+    'messages_total', (select count(*) from public.messages),
+    'messages_unread', (select count(*) from public.messages where is_read = false)
+  );
+$$;
+revoke all on function public.admin_dashboard_counts() from public, anon, authenticated;
+grant execute on function public.admin_dashboard_counts() to service_role;
+
 alter table public.admins enable row level security;
 alter table public.sessions enable row level security;
 alter table public.images enable row level security;

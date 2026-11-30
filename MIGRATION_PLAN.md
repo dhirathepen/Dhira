@@ -15,8 +15,7 @@ app/
     auth.py                   # login, logout, me, password
     public.py                 # public posts, categories, tags, books, author, contact, images
     admin/
-      __init__.py             # admin blueprint registration and session guard
-      dashboard.py            # stats
+      __init__.py             # admin blueprint registration, stats, and session guard
       posts.py
       categories.py            # categories and tags administration
       content.py              # books and author profile
@@ -25,10 +24,15 @@ app/
   services/
     auth.py                   # scrypt verification, sessions, lockout
     content.py                # common serializers, slugs, tags, reading-time, image references
-    limits.py                 # durable rate-limit operations
+    defaults.py               # idempotent default categories, book, and author profile
     storage.py                # Supabase Storage operations
+    db.py                     # Supabase table operations, search, pagination, image pruning
   schemas.py                  # equivalent request validation
-  security.py                 # CSRF, cookies, CORS/security policy
+  security.py                 # CSRF, cookies, durable rate limits, CORS/security policy
+scripts/
+  manage_admin.py              # safely create or reset an admin
+  reset_content.py             # restore default content while retaining accounts/messages
+  prepare_vercel.py            # copy unchanged frontend into generated public/
 supabase/
   migrations/
     0001_schema.sql
@@ -39,6 +43,7 @@ tests/
   conftest.py
   test_*.py                    # Flask client and mocked Supabase route tests
 frontend/                      # unchanged static site
+public/                        # generated from frontend/ during Vercel build
 requirements.txt
 vercel.json
 .env.example
@@ -48,7 +53,13 @@ MIGRATION_PLAN.md
 PERFORMANCE_REPORT.md
 ```
 
-`api/index.py` will expose `app = create_app()` for the Vercel Python runtime. `frontend/` stays the canonical static tree; Vercel rewrites `/api/*` to the function and non-API paths to static frontend files. Flask will not serve frontend files. Local development uses Flask's development server with the same route behavior.
+`api/index.py` exposes the Flask WSGI app for the Vercel Python runtime. The build copies `frontend/` unchanged into generated `public/`; Vercel rewrites `/api/*` to the function and serves other paths as static files. Flask does not serve frontend files. Local development uses Flask's development server with the same API routes.
+
+The previous Node Vercel handler is retained at `backend/vercel-entry.js` while
+the migration is in progress. It was moved out of the root `api/` directory
+because Vercel rejects `api/index.js` and `api/index.py` as conflicting
+entrypoints; the existing Express application and local Node server remain in
+place until the final cutover.
 
 ## Route/module mapping
 
@@ -58,16 +69,16 @@ PERFORMANCE_REPORT.md
 | `api/index.js` bootstrap and `GET /api/migrate` | `api/index.py` factory entrypoint; compatibility handler checks schema/seed readiness. SQL DDL is deployed using Supabase migrations rather than run from a request. Preserve the token gate and response envelope; `unlock=1` becomes an informational no-op because Knex locks no longer exist. |
 | `backend/routes/auth.js` | `app/blueprints/auth.py` + `services/auth.py`; maintain existing cookies and scrypt hash format so current admin hashes remain usable. |
 | `backend/routes/public.js` | `app/blueprints/public.py`; keep all public paths and JSON shapes. |
-| `backend/routes/admin/index.js` | `app/blueprints/admin/__init__.py` and `dashboard.py`; admin guard wraps every admin endpoint. |
+| `backend/routes/admin/index.js` | `app/blueprints/admin/__init__.py`; dashboard stats and the admin guard are implemented on the root admin blueprint. |
 | `backend/routes/admin/posts.js` | `app/blueprints/admin/posts.py` |
 | `backend/routes/admin/categories.js` | `app/blueprints/admin/categories.py` |
 | `backend/routes/admin/content.js` | `app/blueprints/admin/content.py` |
 | `backend/routes/admin/messages.js` | `app/blueprints/admin/messages.py` |
 | `backend/routes/admin/uploads.js`, `backend/lib/images.js`, `backend/lib/prune.js` | `app/blueprints/admin/uploads.py`, `app/services/storage.py`; image bytes move to the `site-images` Supabase Storage bucket, with metadata/IDs in Postgres. `GET /api/images/:id` keeps serving bytes from its existing URL and preserves MIME, ETag, and cache semantics. |
 | `backend/lib/schemas.js`, `validate.js`, `serialize.js`, `content.js`, `text.js`, `slug.js`, `dates.js`, `errors.js` | `app/schemas.py`, `app/services/content.py`, and centralized handlers in `app/__init__.py`; preserve normalization, validation messages/fields, serialization and pagination shapes. |
-| `backend/lib/session.js`, `csrf.js`, `ip.js`, `password.js`; middleware auth/requireAdmin | `app/security.py`, `app/services/auth.py`, `app/services/limits.py`; preserve DB-backed sessions, cookie names/options, double-submit CSRF and existing scrypt hashes. The unmounted legacy JWT module is not used as the session mechanism. |
+| `backend/lib/session.js`, `csrf.js`, `ip.js`, `password.js`; middleware auth/requireAdmin | `app/security.py`, `app/services/auth.py`; preserve DB-backed sessions, cookie names/options, double-submit CSRF and existing scrypt hashes. The unmounted legacy JWT module is not used as the session mechanism. |
 | `backend/lib/bootstrap.js` | `supabase/migrations/0002_seed_defaults.sql` and an idempotent Python seed check for the migration-status compatibility endpoint. |
-| `backend/scripts/createAdmin.js`, `resetdb.js`, `scripts/backup.js` | Document Python admin management/data operations where retained; Supabase database backups are managed by Supabase. No destructive reset endpoint is added to the public API. |
+| `backend/scripts/createAdmin.js`, `resetdb.js`, `scripts/backup.js` | `scripts/manage_admin.py` provides hidden-prompt create/reset behavior; `scripts/reset_content.py` restores default content while retaining admins, messages, sessions, and tags. Supabase database backups are managed by Supabase. No reset endpoint is added to the public API. |
 
 No frontend API URL or frontend source edit is planned: same-origin `/api` remains valid. Keep the existing HTML aliases, query strings, static file paths, redirect behavior, animation code, and storage usage unchanged.
 

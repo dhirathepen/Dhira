@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Vercel serverless entry point.
+ * Legacy Node.js Vercel serverless handler retained as migration source.
  *
  * The Express app is created once per warm function instance. Migrations and
  * default content are only ensured on a cold start, then reused for later
@@ -9,11 +9,11 @@
  */
 
 const crypto = require('crypto');
-const db = require('../backend/db');
-const config = require('../backend/config');
-const app = require('../backend/app');
-const { ensureDefaults } = require('../backend/lib/bootstrap');
-const { deleteExpiredSessions } = require('../backend/lib/session');
+const db = require('./db');
+const config = require('./config');
+const app = require('./app');
+const { ensureDefaults } = require('./lib/bootstrap');
+const { deleteExpiredSessions } = require('./lib/session');
 
 function isMigrationLocked(err) {
   return Boolean(

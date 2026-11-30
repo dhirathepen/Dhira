@@ -1,5 +1,10 @@
 # ── Dependencies
 node_modules/
+.venv/
+.venv-win/
+__pycache__/
+.pytest_cache/
+/public/
 
 # ── Environment — never commit real secrets
 .env
