@@ -1,13 +1,20 @@
 # Migration audit
 
-Phase 1 inventory of the current repository, performed before backend or frontend implementation changes. The active branch for this migration is `migrate-to-flask-supabase`.
+Phase 1 inventory of the original repository, performed before backend or frontend implementation changes. The active branch for this migration is `migrate-to-flask-supabase`.
+
+**Post-migration note (2026-11-30):** This document preserves the original
+Node/Express system audit as the migration baseline. Flask, Supabase, and Vercel
+are now the active stack. Legacy implementation files and Node package
+manifests have been removed from the working tree; the original snapshot is
+preserved by the `legacy-backend-snapshot` tag. The importer and local SQLite
+source data remain until the Supabase migration is verified.
 
 ## Current system
 
 - **Frontend:** static HTML, CSS, and vanilla JavaScript under `frontend/`. It currently remains same-origin with the API; `frontend/config.js` sets `API_BASE` to `/api`.
-- **Backend:** Node.js 20+ / Express 4 in `backend/`, with a Vercel entry point at `api/index.js`. The Express app currently serves both API and frontend files.
-- **Database:** SQLite by default (`backend/data/dhira.sqlite`); Knex can also use Postgres when `DATABASE_URL` is supplied. The checked-in schema migrations are in `backend/migrations/`.
-- **Deployment:** current `vercel.json` sends every path to the Node API function; `render.yaml` separately describes a Node service with persistent SQLite storage.
+- **Audited baseline backend:** Node.js 20+ / Express 4 in `backend/`, with a Vercel entry point at `api/index.js`. The Express app served both API and frontend files.
+- **Audited baseline database:** SQLite by default (`backend/data/dhira.sqlite`); Knex could also use Postgres when `DATABASE_URL` was supplied. The original schema migrations were in `backend/migrations/`.
+- **Audited baseline deployment:** the original Vercel config sent every path to the Node API function; `render.yaml` separately described a Node service with persistent SQLite storage.
 - **No implementation files have been changed in this audit phase.** The current local SQLite snapshot was inspected read-only.
 
 ## API route inventory
@@ -158,8 +165,8 @@ The inspected local snapshot has the expected two migrations applied; it contain
 ## Existing tests and how to run them
 
 - `backend/api-test.js`: one sequential black-box API smoke/integration suite using native Node `fetch`, `FormData`, and `Blob`. It exercises CSRF, auth/session/lock protections, categories, post CRUD/search/publish/duplicate, image upload/validation/serving, books, author/social URL validation, contact validation/honeypot, inbox status, safe text rendering, deletions, logout, and static routes. It creates/deletes test records and uses the configured default test user/password unless `TEST_USER`/`TEST_PASS` are supplied.
-- `backend/run-tests.js`: spawns `api-test.js`; invoked by `npm test` from `backend/`.
-- **Run:** start the existing service in one terminal with `cd backend; npm run dev`; in another terminal run `cd backend; npm test`. The test client targets `http://127.0.0.1:4000`; create a usable admin in the test database first if needed (`npm run admin:create -- --username <name>`).
+- `backend/run-tests.js`: spawns `api-test.js`; the legacy package manifest that provided `npm test` has been removed. The scripts remain pending exact case-by-case comparison with pytest.
+- **Legacy run instructions:** these scripts target `http://127.0.0.1:4000` and require a compatible API server and test account. The active test suite is `python -m pytest -q`; live Supabase integration remains opt-in.
 - No separate frontend unit, browser, Jest, Cypress, or Playwright test files/configuration are tracked. `package.json` at root has no test script.
 
 ## Feature parity checklist
@@ -183,8 +190,8 @@ Items are checked only after the Flask/Supabase implementation and corresponding
 ## Migration verification progress
 
 - The Flask app imports successfully and registers 44 `/api/*` route rules. The local pytest suite has 16 passing mocked-Supabase tests and one opt-in local-Supabase integration test that is skipped unless explicitly enabled. Tests cover Node-compatible scrypt hashes, auth lockout, CSRF/origin enforcement, CRUD flows, upload validation/ETag behavior, content reset preservation, numeric IDs, invalid enum types, and the cleanup endpoint.
-- `scripts/migrate_data.py --dry-run` reads the checked-in SQLite source read-only and reports row counts; no data was written to Supabase.
+- `scripts/migrate_data.py --dry-run` reads the local SQLite source read-only and reports row counts; no data was written to Supabase.
 - `scripts/prepare_vercel.py` generated 20 static files totaling 402,298 bytes. Every generated file matched `frontend/` by SHA-256; no frontend source file was modified.
 - `vercel.json` parses as JSON, and `api/index.py` imports the Flask application. Vercel CLI local startup was attempted but could not complete on this Windows environment because its package cache requires symlinks and returned `EPERM`.
-- The prior Node Vercel handler was moved from `api/index.js` to `backend/vercel-entry.js` so the Python function can use `api/index.py`; the Express backend and local Node server remain present.
+- The prior Node Vercel handler was moved out of `api/` during migration to avoid conflicting Python/Node entrypoints. Legacy implementation files are now removed from the working tree; the snapshot tag preserves the original source.
 - No Supabase project credentials or linked Vercel deployment were available. SQL migrations, real Storage/database import, Vercel route execution, end-to-end testing, and comparable API response-time measurements remain unverified. Checklist items remain unchecked until those end-to-end requirements are met.

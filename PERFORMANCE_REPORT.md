@@ -19,6 +19,15 @@ No minification, image transformation, or frontend optimization was applied,
 because changing or re-encoding assets could change the existing visual or
 interactive behavior.
 
+## Repository cleanup
+
+The pre-cleanup working tree contained approximately 92,084,096 bytes across
+11,111 files, including local Python environments, Node dependency trees, and
+caches. After removing the legacy backend/manifests and local generated
+artifacts, the tree contains 974,563 bytes across 72 files (excluding `.git/`),
+a reduction of about 98.9%. The retained SQLite source/backup and ignored local
+environment files are intentionally included in the remaining footprint.
+
 The Flask application and Vercel entrypoint contain 96,343 bytes of Python
 source across 22 files. `requirements.txt` pins four direct runtime packages.
 This source count is not the installed Vercel function bundle size; dependency
@@ -40,9 +49,9 @@ routing and build measurements in this environment.
 
 ## Deferred performance work
 
-The Node backend and its dependencies remain in the repository as required
-until parity is verified; unused legacy dependencies and assets have therefore
-not been removed. No frontend code, animation, or image was removed or
-degraded. A production bundle-size and p50/p95 latency comparison must be
-recorded after applying the Supabase migrations and deploying a Vercel preview
-with representative data.
+The legacy Node backend and package manifests have been removed from the
+working tree; source history remains in the `legacy-backend-snapshot` tag.
+Local data and the importer remain pending verified migration. No frontend
+code, animation, or image was removed or degraded. A production bundle-size
+and p50/p95 latency comparison must be recorded after applying the Supabase
+migrations and deploying a Vercel preview with representative data.

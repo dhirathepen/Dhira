@@ -167,11 +167,11 @@ first. It migrates admins, sessions, content, message records, and image
 metadata/bytes; verify its dry-run row counts before execution. The importer
 does not delete source records.
 
-The original Node backend is retained in this migration branch until live
-Supabase and deployment parity checks pass. The production cutover and removal
-of that backend are intentionally separate steps. Its previous Vercel handler
-is preserved as `backend/vercel-entry.js`; Vercel does not allow Node and Python
-entrypoints named `api/index` in the same deployment.
+The legacy Node backend source and deployment manifests have been removed from
+the working tree; the original snapshot remains available in the
+`legacy-backend-snapshot` git tag. The old API smoke-test scripts remain under
+`backend/` pending a case-by-case comparison with pytest. Keep the local SQLite
+source database and backups until the Supabase data migration is verified.
 
 ## Security and storage
 

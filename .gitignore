@@ -1,10 +1,13 @@
-# ── Dependencies
+# ── Runtime environments and generated output
 node_modules/
 .venv/
 .venv-win/
 __pycache__/
 .pytest_cache/
+.vercel/
 /public/
+build/
+dist/
 
 # ── Environment — never commit real secrets
 .env
@@ -28,4 +31,3 @@ Thumbs.db
 
 # ── Logs
 *.log
-npm-debug.log*

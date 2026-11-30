@@ -2,6 +2,11 @@
 
 This plan follows the audited baseline in [MIGRATION_AUDIT.md](./MIGRATION_AUDIT.md). The frontend is a frozen compatibility surface: preserve every existing file and browser behavior unless an API compatibility test proves a request detail must change.
 
+The legacy source paths in this mapping are historical: the Node backend was
+removed from the working tree after migration, and remains available in the
+`legacy-backend-snapshot` tag. The local SQLite source data and importer are
+retained until Supabase data migration is verified.
+
 ## Target layout
 
 ```text
@@ -55,11 +60,10 @@ PERFORMANCE_REPORT.md
 
 `api/index.py` exposes the Flask WSGI app for the Vercel Python runtime. The build copies `frontend/` unchanged into generated `public/`; Vercel rewrites `/api/*` to the function and serves other paths as static files. Flask does not serve frontend files. Local development uses Flask's development server with the same API routes.
 
-The previous Node Vercel handler is retained at `backend/vercel-entry.js` while
-the migration is in progress. It was moved out of the root `api/` directory
-because Vercel rejects `api/index.js` and `api/index.py` as conflicting
-entrypoints; the existing Express application and local Node server remain in
-place until the final cutover.
+The original Node Vercel handler was moved out of the root `api/` directory
+during migration because Vercel rejects `api/index.js` and `api/index.py` as
+conflicting entrypoints. Legacy implementation history is preserved by the
+snapshot tag; the active Vercel entrypoint is `api/index.py`.
 
 ## Route/module mapping
 
@@ -131,4 +135,6 @@ The migration will enable RLS on exposed application tables and define no public
 2. Port the existing sequential smoke suite into pytest with isolated fixtures and mocked Supabase calls. Cover every Flask route, validation error, auth/CSRF failure, status and edge case; include upload magic-byte/size/ETag cases.
 3. Keep Supabase integration tests opt-in with a dedicated test project/local Supabase and never point them at production data.
 4. Run pytest, frontend checks if discovered, Flask local smoke checks, static route checks and available Vercel build/dev checks. Do not run the old mutating smoke suite against the user's live SQLite snapshot.
-5. Before removing Node, compare route coverage and response behavior, record checklist evidence, verify frontend files are unchanged, and commit removal separately after parity tests pass.
+5. Before production cutover, compare route coverage and response behavior,
+   record checklist evidence, verify frontend files are unchanged, and retain
+   the legacy snapshot tag for rollback/reference.
