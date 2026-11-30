@@ -159,14 +159,14 @@ Set server-only values in local `.env` or the Vercel project settings. Never put
 3. Add the required server-side variables from the table above in the Vercel
    dashboard for each deployment environment. Leave `ALLOWED_ORIGINS` empty
    unless the browser is intentionally hosted on another origin.
-4. Deploy. The hourly Vercel Cron invokes
+4. Deploy. The daily Vercel Cron invokes
    `/api/cron/cleanup-sessions`; set `CRON_SECRET` so the endpoint can verify
    the scheduled request.
 
 `vercel.json` configures the Python function, static build output, routes,
-static cache headers, and hourly cleanup. The service-role key must only be
-configured as a Vercel server environment variable and must never be copied to
-`public/`.
+static cache headers, and daily cleanup at 00:00 UTC. The service-role key
+must only be configured as a Vercel server environment variable and must never
+be copied to `public/`.
 
 ## Data migration and operations
 
