@@ -6,6 +6,15 @@ images, animations, and browser behavior. Flask handles the existing `/api/*`
 contracts; Supabase Postgres and private Supabase Storage hold application data;
 Vercel serves the static site and runs the Python function.
 
+`app/` contains the Flask backend, with `api/index.py` as the Vercel function
+entrypoint. `frontend/` is the canonical static source; `scripts/` contains
+administrative, import, reset, and deployment-build utilities. In particular,
+`scripts/prepare_vercel.py` copies the unchanged frontend into generated
+`public/` output—it is not a second frontend. The remaining `backend/` folder
+is not an application: it holds the legacy SQLite source used by the importer
+and a private local environment file. Legacy Node code is preserved in the
+`legacy-backend-snapshot` tag.
+
 ## Requirements
 
 - Python 3.11 or newer (Vercel is pinned to Python 3.12)
@@ -167,11 +176,11 @@ first. It migrates admins, sessions, content, message records, and image
 metadata/bytes; verify its dry-run row counts before execution. The importer
 does not delete source records.
 
-The legacy Node backend source and deployment manifests have been removed from
-the working tree; the original snapshot remains available in the
-`legacy-backend-snapshot` git tag. The old API smoke-test scripts remain under
-`backend/` pending a case-by-case comparison with pytest. Keep the local SQLite
-source database and backups until the Supabase data migration is verified.
+The legacy Node backend source, its obsolete smoke tests, and deployment
+manifests have been removed from the working tree; the original snapshot
+remains available in the `legacy-backend-snapshot` git tag. Keep the local
+SQLite source database and backups until the Supabase data migration is
+verified.
 
 ## Security and storage
 
@@ -186,8 +195,6 @@ source database and backups until the Supabase data migration is verified.
 
 ## Migration verification status
 
-The audit and mapping are in [`MIGRATION_AUDIT.md`](MIGRATION_AUDIT.md) and
-[`MIGRATION_PLAN.md`](MIGRATION_PLAN.md). Flask route tests pass locally, but a
-live Supabase project and Vercel deployment have not yet been available for
-integration or end-to-end verification. The parity checklist remains
-incomplete until those checks are run.
+Flask route tests pass locally, but a live Supabase project and Vercel
+deployment have not yet been available for integration or end-to-end
+verification. Production parity remains unverified until those checks are run.
