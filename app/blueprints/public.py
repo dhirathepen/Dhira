@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, jsonify, make_response, request
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.http import path_id, request_body
 from app.schemas import parse_contact
 from app.security import consume_contact_attempt, hash_ip
@@ -39,7 +39,7 @@ def _add_post_search(query, term: str, include_content: bool):
 @public.get("/posts")
 def list_posts():
     page = pagination(request.args, 9, 50)
-    client = get_supabase()
+    client = get_database_client()
     query = client.table("posts").select(POST_LIST_COLUMNS, count="exact").eq(
         "status", "published"
     )
@@ -98,7 +98,7 @@ def post_detail(slug: str):
     slug = slug.strip()
     if not re.fullmatch(r"[a-z0-9-]{1,100}", slug):
         raise HttpError(404, "That piece could not be found.")
-    client = get_supabase()
+    client = get_database_client()
     result = (
         client.table("posts")
         .select(f"{POST_LIST_COLUMNS},content")
@@ -139,7 +139,7 @@ def post_detail(slug: str):
 
 @public.get("/categories")
 def list_categories():
-    client = get_supabase()
+    client = get_database_client()
     categories = rows(
         client
         .table("categories")
@@ -163,7 +163,7 @@ def list_categories():
 
 @public.get("/tags")
 def list_tags():
-    client = get_supabase()
+    client = get_database_client()
     relations = all_pages(
         client.table("post_tags")
         .select("tag_id,tags!inner(id,name,slug),posts!inner(status)")
@@ -192,7 +192,7 @@ def list_tags():
 
 def _books_response(admin: bool):
     page = pagination(request.args, 20 if admin else 12, 100 if admin else 50)
-    query = get_supabase().table("books").select("*", count="exact")
+    query = get_database_client().table("books").select("*", count="exact")
     status = request.args.get("status", "").strip()
     if status:
         query = query.eq("status", status)
@@ -238,7 +238,7 @@ def contact():
         raise HttpError(400, "Your message could not be sent. Please try again.")
     data = parse_contact(body)
     ip_hash = hash_ip(request.remote_addr)
-    client = get_supabase()
+    client = get_database_client()
     current_time = datetime.now(timezone.utc)
     hourly = (
         client.table("messages")
@@ -296,8 +296,8 @@ def image(image_id: str):
         response = make_response("", 304)
     else:
         data = (
-            get_supabase()
-            .storage.from_(current_app.config["SUPABASE_STORAGE_BUCKET"])
+            get_database_client()
+            .storage.from_(current_app.config["STORAGE_BUCKET"])
             .download(row["storage_path"])
         )
         response = make_response(data)

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.http import path_id, request_body
 from app.schemas import parse_message_update
 from app.services.content import pagination, pagination_meta, serialize_message
@@ -17,7 +17,7 @@ messages = Blueprint("admin_messages", __name__)
 @messages.get("")
 def list_messages():
     page = pagination(request.args, 20, 100)
-    client = get_supabase()
+    client = get_database_client()
     query = client.table("messages").select("*", count="exact")
     status = request.args.get("status", "").strip()
     if status == "unread":
@@ -79,7 +79,7 @@ def list_messages():
 @messages.get("/<message_id>")
 def get_message(message_id: str):
     number = path_id(message_id, "Message not found.")
-    client = get_supabase()
+    client = get_database_client()
     found = rows(client.table("messages").select("*").eq("id", number).limit(1).execute())
     if not found:
         raise HttpError(404, "Message not found.")
@@ -100,7 +100,7 @@ def get_message(message_id: str):
 def update_message(message_id: str):
     number = path_id(message_id, "Message not found.")
     data = parse_message_update(request_body())
-    client = get_supabase()
+    client = get_database_client()
     exists = rows(client.table("messages").select("id").eq("id", number).limit(1).execute())
     if not exists:
         raise HttpError(404, "Message not found.")
@@ -125,7 +125,7 @@ def update_message(message_id: str):
 def delete_message(message_id: str):
     number = path_id(message_id, "Message not found.")
     deleted = rows(
-        get_supabase()
+        get_database_client()
         .table("messages")
         .delete()
         .eq("id", number)

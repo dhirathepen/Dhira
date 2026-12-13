@@ -59,7 +59,7 @@ def test_csrf_mismatch_returns_the_existing_error(client):
     )
 
 
-def test_public_routes_and_post_search_detail(client, fake_supabase):
+def test_public_routes_and_post_search_detail(client, fake_database):
     assert client.get("/api/categories").status_code == 200
     assert len(client.get("/api/categories").json["items"]) == 2
     assert client.get("/api/tags").json["items"] == []
@@ -309,7 +309,7 @@ def test_contact_and_admin_message_lifecycle(client):
     ).status_code == 200
 
 
-def test_upload_validation_image_serving_and_delete(client, fake_supabase):
+def test_upload_validation_image_serving_and_delete(client, fake_database):
     png = base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
     )
@@ -352,7 +352,7 @@ def test_upload_validation_image_serving_and_delete(client, fake_supabase):
     assert client.get(image["url"]).status_code == 404
 
 
-def test_auth_csrf_and_protected_routes(app, fake_supabase, monkeypatch):
+def test_auth_csrf_and_protected_routes(app, fake_database, monkeypatch):
     unauthenticated = app.test_client()
     unauthenticated.get("/api/csrf")
     assert unauthenticated.get("/api/admin/stats").status_code == 401
@@ -384,7 +384,7 @@ def test_auth_csrf_and_protected_routes(app, fake_supabase, monkeypatch):
     assert unauthenticated.get("/api/auth/me").status_code == 401
 
 
-def test_validation_origin_and_cron(app, monkeypatch):
+def test_validation_and_origin(app):
     client = app.test_client()
     client.get("/api/csrf")
     invalid = api_json(
@@ -409,15 +409,6 @@ def test_validation_origin_and_cron(app, monkeypatch):
         headers={"Origin": "https://evil.example"},
     )
     assert bad_origin.status_code == 403
-
-    assert client.get("/api/cron/cleanup-sessions").status_code == 401
-    monkeypatch.setenv("CRON_SECRET", "test-cron-secret")
-    cleaned = client.get(
-        "/api/cron/cleanup-sessions",
-        headers={"Authorization": "Bearer test-cron-secret"},
-    )
-    assert cleaned.status_code == 200
-    assert cleaned.json["ok"] is True
 
 
 def test_login_lockout_after_five_invalid_passwords(app):
@@ -448,27 +439,27 @@ def test_author_rejects_javascript_social_links(client):
 
 
 def test_content_reset_restores_defaults_and_keeps_operational_data(
-    fake_supabase, monkeypatch
+    fake_database, monkeypatch
 ):
-    monkeypatch.setenv("SUPABASE_STORAGE_BUCKET", "site-images")
-    fake_supabase.tables["posts"].append({"id": 7, "status": "draft", "type": "article"})
-    fake_supabase.tables["post_tags"].append({"post_id": 7, "tag_id": 3})
-    fake_supabase.tables["tags"].append({"id": 3, "name": "kept", "slug": "kept"})
-    fake_supabase.tables["categories"].append(
+    monkeypatch.setenv("STORAGE_BUCKET", "site-images")
+    fake_database.tables["posts"].append({"id": 7, "status": "draft", "type": "article"})
+    fake_database.tables["post_tags"].append({"post_id": 7, "tag_id": 3})
+    fake_database.tables["tags"].append({"id": 3, "name": "kept", "slug": "kept"})
+    fake_database.tables["categories"].append(
         {"id": 3, "name": "Temporary", "slug": "temporary", "sort_order": 3}
     )
-    fake_supabase.tables["books"].append({"id": 2, "title": "Temporary"})
-    fake_supabase.tables["author_profile"][0]["name"] = "Temporary"
-    fake_supabase.tables["images"].append(
+    fake_database.tables["books"].append({"id": 2, "title": "Temporary"})
+    fake_database.tables["author_profile"][0]["name"] = "Temporary"
+    fake_database.tables["images"].append(
         {
             "id": 1,
             "storage_path": "images/1/temporary.png",
             "filename": "temporary.png",
         }
     )
-    fake_supabase.storage.files[("site-images", "images/1/temporary.png")] = b"image"
-    fake_supabase.tables["sessions"].append({"id": 10, "admin_id": 1})
-    fake_supabase.tables["messages"].append(
+    fake_database.storage.files[("site-images", "images/1/temporary.png")] = b"image"
+    fake_database.tables["sessions"].append({"id": 10, "admin_id": 1})
+    fake_database.tables["messages"].append(
         {
             "id": 10,
             "name": "Reader",
@@ -478,19 +469,19 @@ def test_content_reset_restores_defaults_and_keeps_operational_data(
         }
     )
 
-    reset_content(fake_supabase)
+    reset_content(fake_database)
 
-    assert fake_supabase.tables["posts"] == []
-    assert fake_supabase.tables["post_tags"] == []
-    assert [row["slug"] for row in fake_supabase.tables["categories"]] == [
+    assert fake_database.tables["posts"] == []
+    assert fake_database.tables["post_tags"] == []
+    assert [row["slug"] for row in fake_database.tables["categories"]] == [
         "wits",
         "book-notes",
     ]
-    assert len(fake_supabase.tables["books"]) == 1
-    assert fake_supabase.tables["author_profile"][0]["name"] == "Mohith"
-    assert fake_supabase.tables["images"] == []
-    assert fake_supabase.storage.files == {}
-    assert fake_supabase.tables["tags"][0]["slug"] == "kept"
-    assert fake_supabase.tables["admins"]
-    assert fake_supabase.tables["sessions"][0]["id"] == 10
-    assert fake_supabase.tables["messages"][0]["id"] == 10
+    assert len(fake_database.tables["books"]) == 1
+    assert fake_database.tables["author_profile"][0]["name"] == "Mohith"
+    assert fake_database.tables["images"] == []
+    assert fake_database.storage.files == {}
+    assert fake_database.tables["tags"][0]["slug"] == "kept"
+    assert fake_database.tables["admins"]
+    assert fake_database.tables["sessions"][0]["id"] == 10
+    assert fake_database.tables["messages"][0]["id"] == 10

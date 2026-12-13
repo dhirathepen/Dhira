@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.services.content import serialize_post
 from app.services.db import rows
 
@@ -9,7 +9,7 @@ def _category_map(category_ids: list[int]) -> dict[int, dict]:
     if not category_ids:
         return {}
     found = rows(
-        get_supabase()
+        get_database_client()
         .table("categories")
         .select("id,name,slug")
         .in_("id", list(set(category_ids)))
@@ -24,7 +24,7 @@ def _category_map(category_ids: list[int]) -> dict[int, dict]:
 def _tag_map(post_ids: list[int]) -> dict[int, list[dict]]:
     if not post_ids:
         return {}
-    client = get_supabase()
+    client = get_database_client()
     relations = rows(
         client.table("post_tags")
         .select("post_id,tag_id")
@@ -72,7 +72,7 @@ def post_detail_data(row: dict) -> dict:
 
 
 def sync_tags(post_id: int, tags: list[dict[str, str]]) -> None:
-    get_supabase().rpc(
+    get_database_client().rpc(
         "sync_post_tags",
         {"p_post_id": post_id, "p_names": tags},
     ).execute()

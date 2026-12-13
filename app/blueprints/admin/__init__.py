@@ -3,7 +3,7 @@ from __future__ import annotations
 from flask import Blueprint, g, jsonify
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.security import require_admin
 from app.services.db import rows
 
@@ -19,7 +19,7 @@ def enforce_admin():
 @admin.get("/stats")
 @require_admin
 def stats():
-    client = get_supabase()
+    client = get_database_client()
     counts_response = client.rpc("admin_dashboard_counts").execute()
     counts = counts_response.data or {}
     if isinstance(counts, list):

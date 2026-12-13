@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -11,7 +12,7 @@ from urllib.parse import urlparse
 from flask import current_app, g, jsonify, make_response, request
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 CSRF_COOKIE = "dhira_csrf"
@@ -74,7 +75,7 @@ def session_cookie_name() -> str:
 def issue_session(admin_id: int, ip: str | None, user_agent: str) -> str:
     raw_token = secrets.token_urlsafe(32)
     expires = datetime.now(timezone.utc) + timedelta(days=current_app.config["SESSION_TTL_DAYS"])
-    get_supabase().table("sessions").insert(
+    get_database_client().table("sessions").insert(
         {
             "token_hash": hash_token(raw_token),
             "admin_id": admin_id,
@@ -88,11 +89,11 @@ def issue_session(admin_id: int, ip: str | None, user_agent: str) -> str:
 
 def delete_session(session_id: int | None) -> None:
     if session_id is not None:
-        get_supabase().table("sessions").delete().eq("id", session_id).execute()
+        get_database_client().table("sessions").delete().eq("id", session_id).execute()
 
 
 def revoke_other_sessions(admin_id: int, keep_session_id: int | None) -> None:
-    query = get_supabase().table("sessions").delete().eq("admin_id", admin_id)
+    query = get_database_client().table("sessions").delete().eq("admin_id", admin_id)
     if keep_session_id is not None:
         query = query.neq("id", keep_session_id)
     query.execute()
@@ -110,15 +111,20 @@ def require_admin(handler):
 
 def _consume(scope: str, limit: int, seconds: int) -> bool:
     ip_hash = hash_ip(request.remote_addr)
-    response = get_supabase().rpc(
-        "consume_rate_limit",
-        {
-            "p_scope": scope,
-            "p_key_hash": ip_hash,
-            "p_window_seconds": seconds,
-            "p_limit": limit,
-        },
-    ).execute()
+    try:
+        response = get_database_client().rpc(
+            "consume_rate_limit",
+            {
+                "p_scope": scope,
+                "p_key_hash": ip_hash,
+                "p_window_seconds": seconds,
+                "p_limit": limit,
+            },
+        ).execute()
+    except Exception:
+        # Rate limiting intentionally fails open so a database problem cannot take down the whole API.
+        logging.exception("Rate limiter RPC failed; allowing request through.")
+        return True
     value = response.data
     if isinstance(value, list):
         value = value[0] if value else False
@@ -140,7 +146,7 @@ def consume_upload_attempt() -> bool:
 def attach_api_security(app) -> None:
     @app.before_request
     def api_request_pipeline():
-        if not request.path.startswith("/api") or request.path == "/api/migrate":
+        if not request.path.startswith("/api"):
             return None
 
         if request.method == "OPTIONS":
@@ -155,6 +161,9 @@ def attach_api_security(app) -> None:
             csrf = secrets.token_urlsafe(32)
             g.new_csrf_cookie = True
         g.csrf_token = csrf
+
+        if request.path in {"/api/health", "/api/csrf"}:
+            return None
 
         if request.method not in SAFE_METHODS:
             if not same_origin_allowed():
@@ -176,7 +185,7 @@ def attach_api_security(app) -> None:
         raw_token = request.cookies.get(session_cookie_name(), "")
         if 20 <= len(raw_token) <= 200:
             response = (
-                get_supabase()
+                get_database_client()
                 .table("sessions")
                 .select(
                     "id,expires_at,admins!inner(id,username,last_login_at)"

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.http import path_id, request_body
 from app.schemas import parse_post, parse_post_status
 from app.services.content import (
@@ -35,7 +35,7 @@ def _detail(post_id: int) -> dict | None:
 @posts.get("")
 def list_posts():
     page = pagination(request.args, 20, 100)
-    query = get_supabase().table("posts").select(LIST_COLUMNS, count="exact")
+    query = get_database_client().table("posts").select(LIST_COLUMNS, count="exact")
     status = request.args.get("status", "").strip()
     if status in {"draft", "published"}:
         query = query.eq("status", status)
@@ -76,7 +76,7 @@ def get_post(post_id: str):
 
 
 def _resolve_category(category_id: int | None) -> int:
-    client = get_supabase()
+    client = get_database_client()
     if category_id is not None:
         category = one_row("categories", {"id": category_id}, "id")
         if not category:
@@ -149,7 +149,7 @@ def create_post():
         "updated_at": _now(),
     }
     inserted = rows(
-        get_supabase().table("posts").insert(payload).select("id").execute()
+        get_database_client().table("posts").insert(payload).select("id").execute()
     )
     post_id = inserted[0]["id"]
     sync_tags(post_id, _tags_payload(data["tags"]))
@@ -171,7 +171,7 @@ def update_post(post_id: str):
     published_on = data["published_on"]
     if data["status"] == "published" and not published_on:
         published_on = existing.get("published_on") or _today()
-    get_supabase().table("posts").update(
+    get_database_client().table("posts").update(
         {
             "slug": slug,
             "title": data["title"],
@@ -208,7 +208,7 @@ def update_post_status(post_id: str):
     if data["status"] == "published" and not existing.get("published_on"):
         update["published_on"] = _today()
     row = rows(
-        get_supabase()
+        get_database_client()
         .table("posts")
         .update(update)
         .eq("id", number)
@@ -224,7 +224,7 @@ def delete_post(post_id: str):
     existing = one_row("posts", {"id": number}, "id,cover_image_id")
     if not existing:
         raise HttpError(404, "Post not found.")
-    get_supabase().table("posts").delete().eq("id", number).execute()
+    get_database_client().table("posts").delete().eq("id", number).execute()
     from app.services.db import prune_image
 
     prune_image(existing.get("cover_image_id"))
@@ -238,10 +238,10 @@ def duplicate_post(post_id: str):
     if not source:
         raise HttpError(404, "Post not found.")
     tag_links = rows(
-        get_supabase().table("post_tags").select("tag_id").eq("post_id", number).execute()
+        get_database_client().table("post_tags").select("tag_id").eq("post_id", number).execute()
     )
     source_tags = rows(
-        get_supabase()
+        get_database_client()
         .table("tags")
         .select("name")
         .in_("id", [item["tag_id"] for item in tag_links])
@@ -265,7 +265,7 @@ def duplicate_post(post_id: str):
         "updated_at": _now(),
     }
     inserted = rows(
-        get_supabase().table("posts").insert(payload).select("id").execute()
+        get_database_client().table("posts").insert(payload).select("id").execute()
     )
     post_id_new = inserted[0]["id"]
     sync_tags(post_id_new, _tags_payload([tag["name"] for tag in source_tags]))

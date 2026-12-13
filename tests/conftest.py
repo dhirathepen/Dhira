@@ -305,7 +305,7 @@ class FakeStorage:
         return FakeStorageBucket(self, bucket_name)
 
 
-class FakeSupabase:
+class FakeDatabaseClient:
     def __init__(self):
         self.tables = {
             "admins": [
@@ -426,31 +426,30 @@ class FakeSupabase:
 
 
 @pytest.fixture
-def fake_supabase():
-    return FakeSupabase()
+def fake_database():
+    return FakeDatabaseClient()
 
 
 @pytest.fixture
-def app(fake_supabase):
+def app(fake_database):
     return create_app(
         {
             "TESTING": True,
             "IP_HASH_SECRET": "test-ip-secret",
-            "MIGRATE_TOKEN": "test-migrate-token",
             "ALLOWED_ORIGINS": ["https://frontend.example"],
             "COOKIE_SECURE": False,
-            "SUPABASE_CLIENT": fake_supabase,
+            "DATABASE_CLIENT": fake_database,
             "MAX_UPLOAD_MB": 8,
-            "SUPABASE_STORAGE_BUCKET": "site-images",
+            "STORAGE_BUCKET": "site-images",
         }
     )
 
 
 @pytest.fixture
-def client(app, fake_supabase):
+def client(app, fake_database):
     test_client = app.test_client()
     session_token = "admin-session-token-that-is-long-enough"
-    fake_supabase.tables["sessions"].append(
+    fake_database.tables["sessions"].append(
         {
             "id": 1,
             "token_hash": hash_token(session_token),

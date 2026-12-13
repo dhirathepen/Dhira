@@ -30,8 +30,12 @@ def create_app(test_config: dict | None = None) -> Flask:
         "production" if os.getenv("VERCEL") else os.getenv("NODE_ENV", "development"),
     )
     app.config.from_mapping(
+        DB_HOST=os.getenv("DB_HOST", "").strip(),
+        DB_PORT=int(os.getenv("DB_PORT", "5432")),
+        DB_NAME=os.getenv("DB_NAME", "postgres").strip(),
+        DB_USER=os.getenv("DB_USER", "postgres").strip(),
+        DB_PASSWORD=os.getenv("DB_PASSWORD", ""),
         IP_HASH_SECRET=os.getenv("IP_HASH_SECRET", ""),
-        MIGRATE_TOKEN=os.getenv("MIGRATE_TOKEN", ""),
         ALLOWED_ORIGINS=_origins(),
         ENVIRONMENT=environment,
         SESSION_COOKIE_NAME=os.getenv("SESSION_COOKIE_NAME", "dhira_sid"),
@@ -40,7 +44,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             "COOKIE_SECURE", str(environment == "production")
         ).lower() in {"1", "true", "yes", "on"},
         MAX_UPLOAD_MB=int(os.getenv("MAX_UPLOAD_MB", "8")),
-        SUPABASE_STORAGE_BUCKET=os.getenv("SUPABASE_STORAGE_BUCKET", "site-images"),
+        STORAGE_BUCKET=os.getenv("STORAGE_BUCKET", "site-images"),
         JSON_SORT_KEYS=False,
         MAX_CONTENT_LENGTH=max(
             1024 * 1024,
@@ -111,7 +115,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         logging.exception("[bootstrap] %s", error)
         if request.path.startswith("/api"):
             return jsonify(
-                {"error": "The site is temporarily unavailable.", "code": "SUPABASE_CONFIG"}
+                {"error": "The site is temporarily unavailable.", "code": "DATABASE_CONFIG"}
             ), 503
         return "The site is temporarily unavailable.", 503
 

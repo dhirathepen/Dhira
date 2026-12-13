@@ -7,7 +7,7 @@ import uuid
 from flask import current_app
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.services.db import rows
 
 ALLOWED_IMAGE_TYPES = {
@@ -58,8 +58,8 @@ def upload_image(file_storage):
     filename = f"{base}.{ALLOWED_IMAGE_TYPES[mime]}"
     storage_path = f"images/{uuid.uuid4().hex}/{filename}"
     checksum = hashlib.sha256(data).hexdigest()
-    client = get_supabase()
-    bucket = client.storage.from_(current_app.config["SUPABASE_STORAGE_BUCKET"])
+    client = get_database_client()
+    bucket = client.storage.from_(current_app.config["STORAGE_BUCKET"])
     bucket.upload(
         storage_path,
         data,

@@ -4,7 +4,7 @@ from typing import Any
 
 from flask import current_app
 
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 
 
 def rows(response: Any) -> list[dict[str, Any]]:
@@ -12,11 +12,11 @@ def rows(response: Any) -> list[dict[str, Any]]:
 
 
 def all_rows(table: str, columns: str = "*") -> list[dict[str, Any]]:
-    return rows(get_supabase().table(table).select(columns).execute())
+    return rows(get_database_client().table(table).select(columns).execute())
 
 
 def one_row(table: str, filters: dict[str, Any], columns: str = "*") -> dict[str, Any] | None:
-    query = get_supabase().table(table).select(columns)
+    query = get_database_client().table(table).select(columns)
     for key, value in filters.items():
         query = query.eq(key, value)
     result = rows(query.limit(1).execute())
@@ -24,7 +24,7 @@ def one_row(table: str, filters: dict[str, Any], columns: str = "*") -> dict[str
 
 
 def count_rows(table: str, filters: dict[str, Any] | None = None) -> int:
-    query = get_supabase().table(table).select("id", count="exact", head=True)
+    query = get_database_client().table(table).select("id", count="exact", head=True)
     for key, value in (filters or {}).items():
         query = query.eq(key, value)
     return int(query.execute().count or 0)
@@ -63,7 +63,7 @@ def unique_slug(table: str, desired: str, ignore_id: int | None = None) -> str:
     base = slugify(desired) or f"entry-{int(time.time() * 1000):x}"
     candidate = base
     for suffix in range(2, 500):
-        query = get_supabase().table(table).select("id").eq("slug", candidate)
+        query = get_database_client().table(table).select("id").eq("slug", candidate)
         if ignore_id is not None:
             query = query.neq("id", ignore_id)
         if not rows(query.limit(1).execute()):
@@ -88,7 +88,7 @@ def image_exists(image_id: int | None, field: str = "cover_image_id") -> None:
 def prune_image(image_id: int | None) -> None:
     if image_id is None:
         return
-    client = get_supabase()
+    client = get_database_client()
     references = (
         ("posts", "cover_image_id"),
         ("books", "cover_image_id"),
@@ -99,7 +99,7 @@ def prune_image(image_id: int | None) -> None:
             return
     image = one_row("images", {"id": image_id})
     if image:
-        client.storage.from_(current_app.config["SUPABASE_STORAGE_BUCKET"]).remove(
+        client.storage.from_(current_app.config["STORAGE_BUCKET"]).remove(
             [image["storage_path"]]
         )
         client.table("images").delete().eq("id", image_id).execute()

@@ -10,7 +10,7 @@ from typing import Any
 from flask import current_app, g, request
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.security import (
     consume_login_attempt,
     delete_session,
@@ -105,7 +105,7 @@ def clear_login_cookie(response):
 
 
 def authenticate(username: str, password: str) -> dict[str, Any] | None:
-    client = get_supabase()
+    client = get_database_client()
     result = (
         client.table("admins")
         .select("id,username,password_hash,failed_attempts,locked_until,last_login_at")
@@ -184,7 +184,7 @@ def start_login_session(admin_id: int) -> str:
 
 
 def change_password(admin_id: int, current: str, new: str) -> None:
-    client = get_supabase()
+    client = get_database_client()
     result = (
         client.table("admins")
         .select("id,password_hash")

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.http import path_id, request_body
 from app.schemas import parse_author, parse_book
 from app.services.content import serialize_author, serialize_book
@@ -24,7 +24,7 @@ def _now() -> str:
 @content.get("/books")
 def list_books():
     page = pagination(request.args, 20, 100)
-    query = get_supabase().table("books").select("*", count="exact")
+    query = get_database_client().table("books").select("*", count="exact")
     status = request.args.get("status", "").strip()
     if status:
         query = query.eq("status", status)
@@ -61,7 +61,7 @@ def create_book():
     data = parse_book(request_body())
     image_exists(data["cover_image_id"])
     inserted = rows(
-        get_supabase()
+        get_database_client()
         .table("books")
         .insert({**data, "created_at": _now(), "updated_at": _now()})
         .select("*")
@@ -79,7 +79,7 @@ def update_book(book_id: str):
     data = parse_book(request_body())
     image_exists(data["cover_image_id"])
     updated = rows(
-        get_supabase()
+        get_database_client()
         .table("books")
         .update({**data, "updated_at": _now()})
         .eq("id", number)
@@ -99,7 +99,7 @@ def delete_book(book_id: str):
     existing = one_row("books", {"id": number}, "id,cover_image_id")
     if not existing:
         raise HttpError(404, "Book not found.")
-    get_supabase().table("books").delete().eq("id", number).execute()
+    get_database_client().table("books").delete().eq("id", number).execute()
     from app.services.db import prune_image
 
     prune_image(existing.get("cover_image_id"))
@@ -122,7 +122,7 @@ def update_author():
         if isinstance(value, str) and value.strip()
     }
     updated = rows(
-        get_supabase()
+        get_database_client()
         .table("author_profile")
         .upsert(
             {

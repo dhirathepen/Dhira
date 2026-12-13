@@ -3,7 +3,7 @@ from __future__ import annotations
 from flask import Blueprint, current_app, jsonify, request
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.http import path_id
 from app.security import consume_upload_attempt
 from app.services.db import one_row, rows
@@ -39,7 +39,7 @@ def delete_upload(image_id: str):
     image = one_row("images", {"id": number})
     if not image:
         raise HttpError(404, "Image not found.")
-    client = get_supabase()
+    client = get_database_client()
     references = (
         ("posts", "cover_image_id"),
         ("books", "cover_image_id"),
@@ -48,7 +48,7 @@ def delete_upload(image_id: str):
     for table, field in references:
         if rows(client.table(table).select("id").eq(field, number).limit(1).execute()):
             raise HttpError(409, "This image is still used by a piece of content.")
-    client.storage.from_(current_app.config["SUPABASE_STORAGE_BUCKET"]).remove(
+    client.storage.from_(current_app.config["STORAGE_BUCKET"]).remove(
         [image["storage_path"]]
     )
     client.table("images").delete().eq("id", number).execute()

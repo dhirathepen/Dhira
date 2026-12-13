@@ -6,7 +6,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 30,
-      "excludeFiles": "{tests/**,__tests__/**,**/*.test.py,**/test_*.py,frontend/**,backend/**,node_modules/**,**/node_modules/**,.venv/**,.venv-win/**,backups/**,supabase/**,scripts/**}"
+      "excludeFiles": "{tests/**,__tests__/**,**/*.test.py,**/test_*.py,frontend/**,backend/**,node_modules/**,**/node_modules/**,.venv/**,.venv-win/**,backup/**,scripts/**}"
     }
   },
   "rewrites": [
@@ -52,6 +52,5 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" }
       ]
     }
-  ],
-  "crons": [{ "path": "/api/cron/cleanup-sessions", "schedule": "0 0 * * *" }]
+  ]
 }

@@ -3,7 +3,7 @@ from __future__ import annotations
 from flask import Blueprint, jsonify, request
 
 from app.exceptions import HttpError
-from app.extensions import get_supabase
+from app.extensions import get_database_client
 from app.http import path_id, request_body
 from app.schemas import parse_category
 from app.services.content import serialize_category
@@ -14,7 +14,7 @@ categories = Blueprint("admin_categories", __name__)
 
 @categories.get("")
 def list_categories():
-    client = get_supabase()
+    client = get_database_client()
     items = rows(
         client.table("categories")
         .select("*")
@@ -53,7 +53,7 @@ def create_category():
     data = parse_category(request_body())
     slug = unique_slug("categories", data["slug"] or data["name"])
     current = rows(
-        get_supabase()
+        get_database_client()
         .table("categories")
         .select("sort_order")
         .order("sort_order", desc=True)
@@ -62,7 +62,7 @@ def create_category():
     )
     sort_order = int(current[0]["sort_order"] or 0) + 1 if current else 1
     inserted = rows(
-        get_supabase()
+        get_database_client()
         .table("categories")
         .insert(
             {
@@ -89,7 +89,7 @@ def update_category(category_id: str):
     if data["slug"] and data["slug"] != existing["slug"]:
         slug = unique_slug("categories", data["slug"], number)
     updated = rows(
-        get_supabase()
+        get_database_client()
         .table("categories")
         .update(
             {
@@ -108,7 +108,7 @@ def update_category(category_id: str):
 @categories.delete("/<category_id>")
 def delete_category(category_id: str):
     number = path_id(category_id, "Category not found.")
-    used = get_supabase().table("posts").select("id", count="exact", head=True).eq(
+    used = get_database_client().table("posts").select("id", count="exact", head=True).eq(
         "category_id", number
     ).execute()
     if int(used.count or 0) > 0:
@@ -117,7 +117,7 @@ def delete_category(category_id: str):
             f"This category still holds {used.count} post(s). Move or delete them first.",
         )
     deleted = rows(
-        get_supabase().table("categories").delete().eq("id", number).select("id").execute()
+        get_database_client().table("categories").delete().eq("id", number).select("id").execute()
     )
     if not deleted:
         raise HttpError(404, "Category not found.")
@@ -126,7 +126,7 @@ def delete_category(category_id: str):
 
 @categories.get("/tags/all")
 def list_all_tags():
-    client = get_supabase()
+    client = get_database_client()
     tags = rows(client.table("tags").select("id,name,slug").order("name").execute())
     links = all_pages(client.table("post_tags").select("tag_id"))
     counts: dict[int, int] = {}
@@ -146,7 +146,7 @@ def list_all_tags():
 def delete_tag(tag_id: str):
     number = path_id(tag_id, "Tag not found.")
     deleted = rows(
-        get_supabase().table("tags").delete().eq("id", number).select("id").execute()
+        get_database_client().table("tags").delete().eq("id", number).select("id").execute()
     )
     if not deleted:
         raise HttpError(404, "Tag not found.")
