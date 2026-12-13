@@ -148,9 +148,9 @@ def create_post():
         "created_at": _now(),
         "updated_at": _now(),
     }
-    inserted = rows(
-        get_database_client().table("posts").insert(payload).select("id").execute()
-    )
+    inserted = rows(get_database_client().table("posts").insert(payload).execute())
+    if not inserted:
+        raise HttpError(500, "The post could not be created.")
     post_id = inserted[0]["id"]
     sync_tags(post_id, _tags_payload(data["tags"]))
     detail = _detail(post_id)
@@ -171,24 +171,32 @@ def update_post(post_id: str):
     published_on = data["published_on"]
     if data["status"] == "published" and not published_on:
         published_on = existing.get("published_on") or _today()
-    get_database_client().table("posts").update(
-        {
-            "slug": slug,
-            "title": data["title"],
-            "subtitle": data["subtitle"],
-            "content": data["content"],
-            "footer_note": data["footer_note"],
-            "excerpt": excerpt,
-            "category_id": category_id,
-            "type": data["type"],
-            "status": data["status"],
-            "featured": data["featured"],
-            "cover_image_id": data["cover_image_id"],
-            "published_on": published_on,
-            "reading_minutes": reading_minutes(data["content"]),
-            "updated_at": _now(),
-        }
-    ).eq("id", number).execute()
+    updated = rows(
+        get_database_client()
+        .table("posts")
+        .update(
+            {
+                "slug": slug,
+                "title": data["title"],
+                "subtitle": data["subtitle"],
+                "content": data["content"],
+                "footer_note": data["footer_note"],
+                "excerpt": excerpt,
+                "category_id": category_id,
+                "type": data["type"],
+                "status": data["status"],
+                "featured": data["featured"],
+                "cover_image_id": data["cover_image_id"],
+                "published_on": published_on,
+                "reading_minutes": reading_minutes(data["content"]),
+                "updated_at": _now(),
+            }
+        )
+        .eq("id", number)
+        .execute()
+    )
+    if not updated:
+        raise HttpError(404, "Post not found.")
     sync_tags(number, _tags_payload(data["tags"]))
     if existing.get("cover_image_id") and existing["cover_image_id"] != data["cover_image_id"]:
         from app.services.db import prune_image
@@ -212,9 +220,11 @@ def update_post_status(post_id: str):
         .table("posts")
         .update(update)
         .eq("id", number)
-        .select("id,slug,status,published_on")
         .execute()
-    )[0]
+    )
+    if not row:
+        raise HttpError(404, "Post not found.")
+    row = {key: row[0].get(key) for key in ("id", "slug", "status", "published_on")}
     return jsonify({"post": row})
 
 
@@ -264,9 +274,9 @@ def duplicate_post(post_id: str):
         "created_at": _now(),
         "updated_at": _now(),
     }
-    inserted = rows(
-        get_database_client().table("posts").insert(payload).select("id").execute()
-    )
+    inserted = rows(get_database_client().table("posts").insert(payload).execute())
+    if not inserted:
+        raise HttpError(500, "The post could not be duplicated.")
     post_id_new = inserted[0]["id"]
     sync_tags(post_id_new, _tags_payload([tag["name"] for tag in source_tags]))
     return jsonify({"post": _detail(post_id_new)}), 201

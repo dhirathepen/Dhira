@@ -89,9 +89,10 @@ def get_message(message_id: str):
             client.table("messages")
             .update({"is_read": True, "read_at": datetime.now(timezone.utc).isoformat()})
             .eq("id", number)
-            .select("*")
             .execute()
         )
+        if not updated:
+            raise HttpError(404, "Message not found.")
         row = updated[0]
     return jsonify({"message": serialize_message(row)})
 
@@ -115,23 +116,18 @@ def update_message(message_id: str):
             }
         )
         .eq("id", number)
-        .select("*")
         .execute()
     )
+    if not updated:
+        raise HttpError(404, "Message not found.")
     return jsonify({"message": serialize_message(updated[0])})
 
 
 @messages.delete("/<message_id>")
 def delete_message(message_id: str):
     number = path_id(message_id, "Message not found.")
-    deleted = rows(
-        get_database_client()
-        .table("messages")
-        .delete()
-        .eq("id", number)
-        .select("id")
-        .execute()
-    )
-    if not deleted:
+    client = get_database_client()
+    if not rows(client.table("messages").select("id").eq("id", number).limit(1).execute()):
         raise HttpError(404, "Message not found.")
+    client.table("messages").delete().eq("id", number).execute()
     return jsonify({"message": "Message deleted.", "id": number})

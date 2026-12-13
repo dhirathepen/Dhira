@@ -77,7 +77,6 @@ def upload_image(file_storage):
                     "storage_path": storage_path,
                 }
             )
-            .select("id,mime_type,byte_size,filename")
             .execute()
         )
     except Exception:

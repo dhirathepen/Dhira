@@ -72,7 +72,6 @@ def create_category():
                 "sort_order": sort_order,
             }
         )
-        .select("*")
         .execute()
     )
     return jsonify({"category": serialize_category(inserted[0])}), 201
@@ -99,9 +98,10 @@ def update_category(category_id: str):
             }
         )
         .eq("id", number)
-        .select("*")
         .execute()
     )
+    if not updated:
+        raise HttpError(404, "Category not found.")
     return jsonify({"category": serialize_category(updated[0])})
 
 
@@ -116,11 +116,10 @@ def delete_category(category_id: str):
             409,
             f"This category still holds {used.count} post(s). Move or delete them first.",
         )
-    deleted = rows(
-        get_database_client().table("categories").delete().eq("id", number).select("id").execute()
-    )
-    if not deleted:
+    client = get_database_client()
+    if not rows(client.table("categories").select("id").eq("id", number).limit(1).execute()):
         raise HttpError(404, "Category not found.")
+    client.table("categories").delete().eq("id", number).execute()
     return jsonify({"message": "Category deleted.", "id": number})
 
 
@@ -145,9 +144,8 @@ def list_all_tags():
 @categories.delete("/tags/<tag_id>")
 def delete_tag(tag_id: str):
     number = path_id(tag_id, "Tag not found.")
-    deleted = rows(
-        get_database_client().table("tags").delete().eq("id", number).select("id").execute()
-    )
-    if not deleted:
+    client = get_database_client()
+    if not rows(client.table("tags").select("id").eq("id", number).limit(1).execute()):
         raise HttpError(404, "Tag not found.")
+    client.table("tags").delete().eq("id", number).execute()
     return jsonify({"message": "Tag removed.", "id": number})

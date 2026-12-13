@@ -64,7 +64,6 @@ def create_book():
         get_database_client()
         .table("books")
         .insert({**data, "created_at": _now(), "updated_at": _now()})
-        .select("*")
         .execute()
     )
     return jsonify({"book": serialize_book(inserted[0])}), 201
@@ -83,9 +82,10 @@ def update_book(book_id: str):
         .table("books")
         .update({**data, "updated_at": _now()})
         .eq("id", number)
-        .select("*")
         .execute()
     )
+    if not updated:
+        raise HttpError(404, "Book not found.")
     if existing.get("cover_image_id") and existing["cover_image_id"] != data["cover_image_id"]:
         from app.services.db import prune_image
 
@@ -133,9 +133,14 @@ def update_author():
             },
             on_conflict="id",
         )
-        .select("*")
         .execute()
     )
+    if not updated:
+        updated = rows(
+            get_database_client().table("author_profile").select("*").eq("id", 1).limit(1).execute()
+        )
+    if not updated:
+        raise HttpError(404, "Author not found.")
     if (
         existing
         and existing.get("profile_image_id")

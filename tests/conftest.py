@@ -61,20 +61,24 @@ class FakeQuery:
 
     def insert(self, payload, **_kwargs):
         self.operation = "insert"
+        self.returning = True
         self.payload = payload
         return self
 
     def update(self, payload, **_kwargs):
         self.operation = "update"
+        self.returning = True
         self.payload = payload
         return self
 
     def delete(self, **_kwargs):
         self.operation = "delete"
+        self.returning = True
         return self
 
     def upsert(self, payload, on_conflict=None, ignore_duplicates=False, **_kwargs):
         self.operation = "upsert"
+        self.returning = True
         self.payload = payload
         self.conflict = on_conflict or "id"
         self.ignore_duplicates = ignore_duplicates
